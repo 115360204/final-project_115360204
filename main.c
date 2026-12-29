@@ -124,4 +124,98 @@ int main(void) {
                     const char *type_str = (records[i].type == 1) ? "收入" : "支出";
                     printf("%-4d | %-12s | %-4s | %-10s | %10.2f | %s\n",
                            records[i].id, records[i].date, type_str,
-                           records[i].category
+                           records[i].category,
+                           records[i].amount,
+                           records[i].note);
+                }
+                break;
+            }
+
+            case 3: { // 刪除帳目 (依 ID)
+                int id;
+                printf("請輸入要刪除的帳目 ID: ");
+                if (scanf("%d", &id) != 1) {
+                    clear_input_buffer();
+                    printf("%s[錯誤] ID 格式無效！%s\n", COLOR_RED, COLOR_RESET);
+                    break;
+                }
+                clear_input_buffer();
+
+                if (db_delete_record(id) == 0) {
+                    printf("%s[成功] 帳目 ID %d 已刪除！%s\n", COLOR_GREEN, id, COLOR_RESET);
+                } else {
+                    printf("%s[錯誤] 刪除失敗或找不到該 ID！%s\n", COLOR_RED, COLOR_RESET);
+                }
+                break;
+            }
+
+            case 4: { // 財務統計與預算提醒
+                int count = db_get_all_records(records, MAX_RECORDS);
+                if (count == 0) {
+                    printf("%s[提示] 目前沒有帳目紀錄可供統計。%s\n", COLOR_YELLOW, COLOR_RESET);
+                    break;
+                }
+                double total_income = 0.0, total_expense = 0.0;
+                for (int i = 0; i < count; i++) {
+                    if (records[i].type == 1) {
+                        total_income += records[i].amount;
+                    } else if (records[i].type == 2) {
+                        total_expense += records[i].amount;
+                    }
+                }
+                printf("\n%s--- 財務統計與預算提醒 ---%s\n", COLOR_CYAN, COLOR_RESET);
+                printf("總收入：%.2f 元\n", total_income);
+                printf("總支出：%.2f 元\n", total_expense);
+                printf("目前結餘：%.2f 元\n", total_income - total_expense);
+                if (total_expense > monthly_budget) {
+                    printf("%s[警告] 總支出已超過每月預算 (%.2f 元)，超支 %.2f 元！%s\n",
+                           COLOR_RED, monthly_budget, total_expense - monthly_budget, COLOR_RESET);
+                } else {
+                    printf("%s[正常] 預算剩餘：%.2f 元%s\n",
+                           COLOR_GREEN, monthly_budget - total_expense, COLOR_RESET);
+                }
+                break;
+            }
+
+            case 5: { // 匯出報表為 CSV
+                int count = db_get_all_records(records, MAX_RECORDS);
+                if (export_to_csv(CSV_FILE, records, count) == 0) {
+                    printf("%s[成功] 報表已匯出至 %s！%s\n", COLOR_GREEN, CSV_FILE, COLOR_RESET);
+                } else {
+                    printf("%s[錯誤] 匯出 CSV 失敗！%s\n", COLOR_RED, COLOR_RESET);
+                }
+                break;
+            }
+
+            case 6: { // 修改每月預算 (儲存至 JSON)
+                double new_budget;
+                printf("請輸入新的每月預算: ");
+                if (scanf("%lf", &new_budget) != 1 || new_budget < 0) {
+                    clear_input_buffer();
+                    printf("%s[錯誤] 預算金額無效！%s\n", COLOR_RED, COLOR_RESET);
+                    break;
+                }
+                clear_input_buffer();
+
+                if (save_budget_config(CONFIG_FILE, new_budget) == 0) {
+                    monthly_budget = new_budget;
+                    printf("%s[成功] 每月預算已更新為 %.2f 元並儲存至 %s！%s\n",
+                           COLOR_GREEN, monthly_budget, CONFIG_FILE, COLOR_RESET);
+                } else {
+                    printf("%s[錯誤] 儲存預算設定失敗！%s\n", COLOR_RED, COLOR_RESET);
+                }
+                break;
+            }
+
+            case 0:
+                printf("感謝使用 SmartLedger，再見！\n");
+                break;
+
+            default:
+                printf("%s無效的選項，請重新輸入。%s\n", COLOR_YELLOW, COLOR_RESET);
+                break;
+        }
+    } while (choice != 0);
+
+    return 0;
+}
